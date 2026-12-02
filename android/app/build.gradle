@@ -92,8 +92,8 @@ android {
         applicationId 'com.lemsainnovation.beautysafe'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 9
-        versionName "2.0.0"
+        versionCode 13
+        versionName "3.1.0"
     }
     signingConfigs {
         debug {

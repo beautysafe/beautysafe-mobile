@@ -1,15 +1,8 @@
-import {
-  useEffect,
-  useRef,
-  type ComponentType,
-} from "react";
+import type { ComponentType } from "react";
 import { Tabs, useRouter } from "expo-router";
 import {
-  Animated,
-  Easing,
   StyleSheet,
   View,
-  useWindowDimensions,
 } from "react-native";
 import type { SvgProps } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,14 +28,6 @@ type TabIconProps = {
   Icon: ComponentType<SvgProps>;
 };
 
-const PAGE_TRANSITION_SPEC = {
-  animation: "timing" as const,
-  config: {
-    duration: 280,
-    easing: Easing.out(Easing.cubic),
-  },
-};
-
 function TabIcon({
   focused,
   ActiveIcon,
@@ -62,98 +47,15 @@ export default function TabsLayout() {
   const { token } = useAuth();
 
   const insets = useSafeAreaInsets();
-  const { width: screenWidth } =
-    useWindowDimensions();
-  const skipPageTransitionRef =
-    useRef(false);
-  const skipTransitionTimerRef =
-    useRef<ReturnType<
-      typeof setTimeout
-    > | null>(null);
-
-  const markBottomTabSwitch = () => {
-    skipPageTransitionRef.current =
-      true;
-
-    if (
-      skipTransitionTimerRef.current
-    ) {
-      clearTimeout(
-        skipTransitionTimerRef.current
-      );
-    }
-
-    skipTransitionTimerRef.current =
-      setTimeout(() => {
-        skipPageTransitionRef.current =
-          false;
-      }, 350);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (
-        skipTransitionTimerRef.current
-      ) {
-        clearTimeout(
-          skipTransitionTimerRef.current
-        );
-      }
-    };
-  }, []);
 
   return (
     <Tabs
       backBehavior="history"
-      screenListeners={{
-        transitionEnd: () => {
-          skipPageTransitionRef.current =
-            false;
-        },
-      }}
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false,
+        animation: "none",
         sceneStyle: styles.scene,
-        transitionSpec:
-          PAGE_TRANSITION_SPEC,
-        sceneStyleInterpolator: ({
-          current,
-        }: {
-          current: {
-            progress: Animated.Value;
-          };
-        }) => {
-          if (
-            skipPageTransitionRef.current
-          ) {
-            return {
-              sceneStyle: {},
-            };
-          }
-
-          return {
-            sceneStyle: {
-              transform: [
-                {
-                  translateX:
-                    current.progress.interpolate(
-                      {
-                        inputRange: [
-                          -1, 0, 1,
-                        ],
-                        outputRange: [
-                          -screenWidth,
-                          0,
-                          screenWidth,
-                        ],
-                      }
-                    ),
-                },
-              ],
-            },
-          };
-        },
 
         tabBarStyle: [
           styles.tabBar,
@@ -178,10 +80,6 @@ export default function TabsLayout() {
             />
           ),
         }}
-        listeners={{
-          tabPress:
-            markBottomTabSwitch,
-        }}
       />
 
       {/* EXPLORE */}
@@ -198,7 +96,6 @@ export default function TabsLayout() {
         }}
         listeners={{
           tabPress: (e) => {
-            markBottomTabSwitch();
             e.preventDefault();
 
             router.replace(
@@ -222,7 +119,6 @@ export default function TabsLayout() {
         }}
         listeners={{
           tabPress: (e) => {
-            markBottomTabSwitch();
             if (!token) {
               e.preventDefault();
 
@@ -250,7 +146,6 @@ export default function TabsLayout() {
         }}
         listeners={{
           tabPress: (e) => {
-            markBottomTabSwitch();
             if (!token) {
               e.preventDefault();
 
@@ -343,6 +238,21 @@ export default function TabsLayout() {
         options={{
           href: null,
         }}
+      />
+
+      <Tabs.Screen
+        name="(auth)/forgot-password"
+        options={{ href: null }}
+      />
+
+      <Tabs.Screen
+        name="(auth)/verify-reset-code"
+        options={{ href: null }}
+      />
+
+      <Tabs.Screen
+        name="(auth)/reset-password"
+        options={{ href: null }}
       />
     </Tabs>
   );

@@ -33,6 +33,9 @@ export default function ManualSearchScreen() {
       params: {
         ean: eanCode,
         fromEanSearch: "true",
+        eanSearchId: `manual:${Date.now()}-${Math.random()
+          .toString(36)
+          .slice(2)}`,
         returnTo: "/(tabs)/(main)/manual-search",
       },
     });

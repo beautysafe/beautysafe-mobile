@@ -234,6 +234,21 @@ export default function LoginScreen() {
           </Pressable>
         </View>
 
+        <Pressable
+          onPress={() =>
+            router.push(
+              "/(tabs)/(auth)/forgot-password"
+            )
+          }
+          disabled={loading}
+          style={styles.forgotPasswordButton}
+          hitSlop={6}
+        >
+          <Text style={styles.forgotPasswordText}>
+            Mot de passe oublié ?
+          </Text>
+        </Pressable>
+
         {/* Remember password */}
         <Pressable
           onPress={() =>
@@ -453,6 +468,19 @@ const styles = StyleSheet.create({
     height: "100%",
     alignItems: "center",
     justifyContent: "center",
+  },
+
+  forgotPasswordButton: {
+    alignSelf: "flex-end",
+    paddingVertical: 8,
+    paddingHorizontal: 2,
+    marginTop: 4,
+  },
+
+  forgotPasswordText: {
+    color: "#4E8C77",
+    fontSize: 14,
+    fontWeight: "800",
   },
 
   rememberRow: {

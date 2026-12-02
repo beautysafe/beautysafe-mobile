@@ -45,8 +45,8 @@ import NoProduct from "../../../../../assets/noProduct.svg";
 
 
 import {
-  maybeShowTimeInterstitial,
   recordSuccessfulCameraScan,
+  recordSuccessfulEanSearch,
 } from "../../../../services/ads/ad-session";
 
 import StarRating from "../../../../components/StarRating";
@@ -116,6 +116,14 @@ function getBeautyScoreColor(score100: number) {
   return "#35A853";                      // 80-100
 }
 
+function formatBeautyScoreOutOf20(score100: number) {
+  const score20 = score100 / 5;
+
+  return Number.isInteger(score20)
+    ? String(score20)
+    : score20.toFixed(1);
+}
+
 function BeautyScoreBar({
   score,
 }: {
@@ -128,6 +136,9 @@ function BeautyScoreBar({
   const normalizedScore = hasCalculatedScore
     ? Math.max(0, Math.min(100, score))
     : 0;
+
+  const showBadScoreLabel =
+    hasCalculatedScore && score <= 25;
 
   /*
    * Keep the real score unchanged in the label. The minimum is visual only,
@@ -205,14 +216,16 @@ function BeautyScoreBar({
       </View>
 
       <View style={styles.beautyProgressLabels}>
-        <Text
-          style={[
-            styles.beautyProgressLabel,
-            { color: "#E53935" },
-          ]}
-        >
-          Mauvais
-        </Text>
+        {showBadScoreLabel ? (
+          <Text
+            style={[
+              styles.beautyProgressLabel,
+              { color: "#E53935" },
+            ]}
+          >
+            Mauvais
+          </Text>
+        ) : null}
 
         <Text
           style={styles.beautyProgressValue}
@@ -221,7 +234,7 @@ function BeautyScoreBar({
           minimumFontScale={0.75}
         >
           {hasCalculatedScore
-            ? `${Math.round(normalizedScore)}%`
+            ? `${formatBeautyScoreOutOf20(normalizedScore)} / 20`
             : "Non calculé"}
         </Text>
       </View>
@@ -497,12 +510,16 @@ export default function ProductDetailsScreen() {
     returnTo,
     source,
     scanNavigationId,
+    fromEanSearch,
+    eanSearchId,
   } =
     useLocalSearchParams<{
       ean?: string;
       returnTo?: string;
       source?: string;
       scanNavigationId?: string;
+      fromEanSearch?: string;
+      eanSearchId?: string;
     }>();
 
   const eanStr =
@@ -529,7 +546,15 @@ export default function ProductDetailsScreen() {
       ? scanNavigationId
       : undefined;
 
-  const safeTransitionProductRef =
+  const isEanSearch =
+    fromEanSearch === "true";
+
+  const eanSearchIdStr =
+    typeof eanSearchId === "string"
+      ? eanSearchId
+      : undefined;
+
+  const recordedEanSearchRef =
     useRef<
       string | null
     >(null);
@@ -652,37 +677,41 @@ export default function ProductDetailsScreen() {
     if (
       !eanStr ||
       !productUid ||
+      !isEanSearch ||
       sourceStr ===
         "scan"
     ) {
       return;
     }
 
-    const productTransitionKey =
-      `${eanStr}:${productUid}`;
+    const searchEventId =
+      eanSearchIdStr ||
+      `manual:${eanStr}:${productUid}`;
 
     if (
-      safeTransitionProductRef.current ===
-        productTransitionKey
+      recordedEanSearchRef.current ===
+        searchEventId
     ) {
       return;
     }
 
-    safeTransitionProductRef.current =
-      productTransitionKey;
+    recordedEanSearchRef.current =
+      searchEventId;
 
-    void maybeShowTimeInterstitial(
-      "product-result"
+    void recordSuccessfulEanSearch(
+      searchEventId
     ).catch((adError) => {
       if (__DEV__) {
         console.warn(
-          "[Ads] product result checkpoint failed",
+          "[Ads] successful EAN search could not be processed",
           adError
         );
       }
     });
   }, [
+    eanSearchIdStr,
     eanStr,
+    isEanSearch,
     productUid,
     sourceStr,
   ]);
@@ -2659,6 +2688,7 @@ beautyProgressValue: {
   color: "#2F2C29",
   fontSize: 16,
   fontWeight: "900",
+  marginLeft: "auto",
   textAlign: "right",
   fontVariant: ["tabular-nums"],
 },

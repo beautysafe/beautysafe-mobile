@@ -38,18 +38,17 @@ import type { Banner } from "../../../types/product";
 import type { FavoriteProduct } from "../../../types/user";
 import ScanHistoryCard from "../../../components/ScanHistoryCard";
 import { useMyScans, useMyScanStats } from "../../../hooks/useScans";
-import { recordBannerDetailOpenAndMaybeShowAd } from "../../../services/ads/ad-session";
+import { showFirstPromotionalBannerInterstitial } from "../../../services/ads/ad-session";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
 const SCAN_BOX_WIDTH = SCREEN_WIDTH * 0.78;
 const SCAN_BOX_HEIGHT = 220;
 
-/*
- * Replace these values with the official BeautySafe contact information.
- */
-const SUPPORT_EMAIL = "VOTRE_EMAIL@EXEMPLE.COM";
-const INSTAGRAM_URL = "https://www.instagram.com/VOTRE_COMPTE";
+const SUPPORT_EMAIL = "beautysafe.dev@gmail.com";
+const INSTAGRAM_USERNAME = "beautysafe.analyseur";
+const INSTAGRAM_URL =
+  "https://www.instagram.com/beautysafe.analyseur?srtk=cDZsdmRmZ2RodTRv";
 const WHATSAPP_URL = "https://wa.me/VOTRE_NUMERO";
 
 type QuickLinkItem = {
@@ -200,6 +199,16 @@ export default function HomeScreen() {
     }
   };
 
+  const openInstagram = async () => {
+    try {
+      await Linking.openURL(
+        `instagram://user?username=${INSTAGRAM_USERNAME}`,
+      );
+    } catch {
+      await openExternalUrl(INSTAGRAM_URL);
+    }
+  };
+
   const openProductDetail = (
     eanCode?: string,
     fromEanSearch = false,
@@ -209,18 +218,27 @@ export default function HomeScreen() {
       return;
     }
 
+    const eanSearchId = fromEanSearch
+      ? `${source ?? "manual"}:${Date.now()}-${Math.random()
+          .toString(36)
+          .slice(2)}`
+      : undefined;
+
     router.push({
       pathname: "/(tabs)/(main)/product/[ean]",
       params: {
         ean: eanCode,
         returnTo: "/(tabs)/(main)",
-        ...(fromEanSearch ? { fromEanSearch: "true" } : {}),
+        ...(fromEanSearch
+          ? {
+              fromEanSearch: "true",
+              eanSearchId,
+            }
+          : {}),
         ...(source
           ? {
               source,
-              scanNavigationId: `${Date.now()}-${Math.random()
-                .toString(36)
-                .slice(2)}`,
+              scanNavigationId: eanSearchId,
             }
           : {}),
       },
@@ -247,7 +265,7 @@ export default function HomeScreen() {
       onPress: () =>
         openExternalUrl(
           `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
-            "Une idée pour BeautySafe",
+            "Suggestion pour BeautySafe",
           )}`,
         ),
     },
@@ -257,8 +275,7 @@ export default function HomeScreen() {
       subtitle:
         "Suivez l’aventure au quotidien !",
       icon: "logo-instagram",
-      onPress: () =>
-        openExternalUrl(INSTAGRAM_URL),
+      onPress: openInstagram,
     },
     {
       id: "whatsapp",
@@ -390,22 +407,14 @@ export default function HomeScreen() {
     }
 
     bannerNavigationPendingRef.current = true;
-
     try {
-      await recordBannerDetailOpenAndMaybeShowAd();
-    } catch (error) {
-      if (__DEV__) {
-        console.warn(
-          "[Ads] banner detail ad checkpoint failed; continuing navigation",
-          error,
-        );
-      }
-    }
+      await showFirstPromotionalBannerInterstitial();
 
-    try {
       router.push({
         pathname: "/banner/[id]",
-        params: { id: String(banner.id) },
+        params: {
+          id: String(banner.id),
+        },
       });
     } finally {
       if (bannerNavigationGuardTimerRef.current) {
@@ -427,7 +436,9 @@ const renderBannerCard = ({ item }: { item: Banner }) => {
   return (
     <Pressable
       style={styles.bannerSlide}
-      onPress={() => void handleBannerPress(item)}
+      onPress={() => {
+        void handleBannerPress(item);
+      }}
     >
       <View style={styles.bannerBackground}>
         <Image

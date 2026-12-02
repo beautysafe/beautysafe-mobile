@@ -1,5 +1,14 @@
-import React, { useMemo } from "react";
-import { View, Text, StyleSheet, Pressable, ScrollView } from "react-native";
+import React, { useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -17,8 +26,35 @@ import HeartRoseIcon from "../../../../assets/icons/heart-rose.svg"
 import CodeBarIcon from "../../../../assets/icons/code-bar.svg"
 
 import { apiFetch } from "../../../api/clientApi";
+import type { ApiError } from "../../../api/clientApi";
+import { deleteMe } from "../../../api/usersApi";
 import { useQuery } from "@tanstack/react-query";
 import { SvgUri } from "react-native-svg";
+
+const ACCOUNT_DELETION_CONFIRMATION =
+  "Cette action est définitive. Votre compte et les données personnelles associées seront supprimés. Vous ne pourrez pas récupérer votre compte après sa suppression.";
+
+function getAccountDeletionErrorMessage(error: unknown) {
+  const apiError = error as ApiError;
+
+  if (apiError?.code === "API_TIMEOUT") {
+    return "Le serveur met trop de temps à répondre. Votre compte n’a pas été supprimé. Veuillez réessayer.";
+  }
+
+  if (!apiError?.status) {
+    return "Impossible de contacter le serveur. Vérifiez votre connexion puis réessayez.";
+  }
+
+  if (apiError.status === 401 || apiError.status === 403) {
+    return "Votre session ne permet plus de supprimer ce compte. Reconnectez-vous puis réessayez.";
+  }
+
+  if (apiError.status === 429) {
+    return "Trop de tentatives. Veuillez patienter avant de réessayer.";
+  }
+
+  return "La suppression du compte a échoué. Aucune donnée locale n’a été effacée. Veuillez réessayer.";
+}
 
 function useMe(enabled: boolean) {
   return useQuery({
@@ -122,13 +158,107 @@ export default function ProfileScreen() {
   const router = useRouter();
   const qc = useQueryClient();
 
-  const { token, loading: tokenLoading, signOut  } = useAuth();
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const deletionPendingRef = useRef(false);
+
+  const {
+    token,
+    loading: tokenLoading,
+    signOut,
+    clearDeletedAccountSession,
+  } = useAuth();
 
   const onLogout = async () => {
     await signOut ();
     qc.removeQueries({ queryKey: ["me"] });
     qc.removeQueries({ queryKey: ["favorites"] });
     router.replace("/(main)");
+  };
+
+  const deleteAccount = async () => {
+    if (deletionPendingRef.current) {
+      return;
+    }
+
+    deletionPendingRef.current = true;
+    setIsDeletingAccount(true);
+
+    try {
+      await deleteMe();
+    } catch (error) {
+      deletionPendingRef.current = false;
+      setIsDeletingAccount(false);
+
+      Alert.alert(
+        "Suppression impossible",
+        getAccountDeletionErrorMessage(error),
+        [{ text: "OK", style: "default" }],
+      );
+
+      return;
+    }
+
+    try {
+      await qc.cancelQueries();
+    } catch (cacheError) {
+      if (__DEV__) {
+        console.warn(
+          "[Auth] active queries could not be cancelled after account deletion",
+          cacheError,
+        );
+      }
+    }
+
+    try {
+      await clearDeletedAccountSession();
+    } catch (cleanupError) {
+      if (__DEV__) {
+        console.warn(
+          "[Auth] local cleanup after account deletion was incomplete",
+          cleanupError,
+        );
+      }
+    }
+
+    qc.clear();
+
+    deletionPendingRef.current = false;
+    setIsDeletingAccount(false);
+
+    router.dismissAll();
+    router.replace("/(tabs)/(auth)/login");
+
+    setTimeout(() => {
+      Alert.alert(
+        "Compte supprimé",
+        "Votre compte a été supprimé avec succès.",
+      );
+    }, 0);
+  };
+
+  const confirmAccountDeletion = () => {
+    if (deletionPendingRef.current) {
+      return;
+    }
+
+    Alert.alert(
+      "Supprimer votre compte ?",
+      ACCOUNT_DELETION_CONFIRMATION,
+      [
+        {
+          text: "Annuler",
+          style: "cancel",
+        },
+        {
+          text: "Supprimer définitivement",
+          style: "destructive",
+          onPress: () => {
+            void deleteAccount();
+          },
+        },
+      ],
+      { cancelable: true },
+    );
   };
   const { data: me } = useMe(!!token);
   const { favorites } = useFavorites(!!token);
@@ -284,6 +414,28 @@ export default function ProfileScreen() {
             <Pressable onPress={onLogout} style={[styles.bigBtn, styles.bigBtnWhite]}>
               <Text style={styles.bigBtnTextAlt}>⎋  Déconnexion</Text>
             </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Supprimer mon compte"
+              accessibilityHint="Supprime définitivement votre compte BeautySafe"
+              disabled={isDeletingAccount}
+              onPress={confirmAccountDeletion}
+              style={({ pressed }) => [
+                styles.bigBtn,
+                styles.deleteAccountButton,
+                (pressed || isDeletingAccount) && styles.buttonPressed,
+              ]}
+            >
+              {isDeletingAccount ? (
+                <ActivityIndicator size="small" color="#C43D4D" />
+              ) : (
+                <Ionicons name="trash-outline" size={20} color="#C43D4D" />
+              )}
+              <Text style={styles.deleteAccountText}>
+                {isDeletingAccount ? "Suppression en cours…" : "Supprimer mon compte"}
+              </Text>
+            </Pressable>
           </>
         )}
       </ScrollView>
@@ -419,6 +571,22 @@ const styles = StyleSheet.create({
 
   bigBtnSoft: { backgroundColor: "rgba(192, 225, 232, 0.45)" },
   bigBtnWhite: { backgroundColor: "rgba(255,255,255,0.85)" },
+
+  deleteAccountButton: {
+    flexDirection: "row",
+    gap: 9,
+    marginTop: 22,
+    marginBottom: 8,
+    backgroundColor: "rgba(196,61,77,0.06)",
+    borderWidth: 1,
+    borderColor: "rgba(196,61,77,0.24)",
+  },
+  deleteAccountText: {
+    color: "#C43D4D",
+    fontSize: 16,
+    fontWeight: "900",
+  },
+  buttonPressed: { opacity: 0.62 },
 
   muted: { marginTop: 8, color: "rgba(63,59,55,0.6)", lineHeight: 20 },
 });

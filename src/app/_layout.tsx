@@ -4,12 +4,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AuthProvider, useAuth } from "../components/AuthProvider";
+import { PasswordResetProvider } from "../components/password-reset-provider";
 import { runDevelopmentApiConnectivityCheck } from "../api/clientApi";
 import { initializeAdMob } from "../services/ads/admob";
 import { loadInterstitial } from "../services/ads/interstitial";
 import {
   runDevelopmentAdPolicyChecks,
-  startActiveUsageTracking,
 } from "../services/ads/ad-session";
 
 const queryClient = new QueryClient({
@@ -65,7 +65,6 @@ export default function RootLayout() {
 
   useEffect(() => {
     runDevelopmentAdPolicyChecks();
-    return startActiveUsageTracking();
   }, []);
 
   useEffect(() => {
@@ -79,8 +78,10 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Guard />
-        <Stack screenOptions={{ headerShown: false }} />
+        <PasswordResetProvider>
+          <Guard />
+          <Stack screenOptions={{ headerShown: false }} />
+        </PasswordResetProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

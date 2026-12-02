@@ -357,7 +357,9 @@ function FadeInView({
 }
 
 export default function BannerDetailsScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id } = useLocalSearchParams<{
+    id: string;
+  }>();
   const router = useRouter();
   const bannerId = Array.isArray(id) ? id[0] : id;
   const currentReturnPath = `/(tabs)/(main)/banner/${encodeURIComponent(

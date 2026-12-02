@@ -48,6 +48,12 @@ type AuthContextValue = {
 
   signOut: () => Promise<void>;
 
+  /**
+   * Clear local authentication state after the backend has
+   * confirmed that the current account was permanently deleted.
+   */
+  clearDeletedAccountSession: () => Promise<void>;
+
   refreshMe: () => Promise<void>;
 };
 
@@ -486,6 +492,20 @@ export function AuthProvider({
       [],
     );
 
+  const clearDeletedAccountSession =
+    useCallback(
+      async () => {
+        try {
+          await clearSessionTokens();
+        } finally {
+          setToken(null);
+          setUser(null);
+          setUserResolved(true);
+        }
+      },
+      [],
+    );
+
   const value =
     useMemo<AuthContextValue>(
       () => ({
@@ -497,6 +517,7 @@ export function AuthProvider({
         signIn,
         signUp,
         signOut,
+        clearDeletedAccountSession,
         refreshMe,
       }),
       [
@@ -507,6 +528,7 @@ export function AuthProvider({
         signIn,
         signUp,
         signOut,
+        clearDeletedAccountSession,
         refreshMe,
       ],
     );

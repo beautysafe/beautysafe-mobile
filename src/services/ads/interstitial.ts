@@ -667,10 +667,12 @@ export function showInterstitial():
 /**
  * Backwards compatibility for older callers.
  *
- * Typed/manual EAN lookups do not increment
- * the camera scan counter.
+ * Older callers can still record a successful EAN search through this module,
+ * while the centralized ad-session service owns the persisted counter.
  */
-export async function recordSuccessfulEanSearch():
+export async function recordSuccessfulEanSearch(
+  searchEventId: string,
+):
   Promise<boolean> {
   if (
     !areAdsEnabled()
@@ -686,7 +688,12 @@ export async function recordSuccessfulEanSearch():
       "./ad-session"
     );
 
-  return recordSafeTransition();
+  const result =
+    await recordSafeTransition(
+      searchEventId,
+    );
+
+  return result.shown;
 }
 
 /**

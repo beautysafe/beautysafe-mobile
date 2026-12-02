@@ -44,6 +44,20 @@ export type LogoutResponse = {
   success: boolean;
 };
 
+export type ForgotPasswordResponse = {
+  message: string;
+};
+
+export type VerifyResetCodeResponse = {
+  resetToken: string;
+  resetTokenExpiresAt: string;
+};
+
+export type ResetPasswordResponse = {
+  success: boolean;
+  message: string;
+};
+
 export async function login(
   dto: LoginDto
 ): Promise<LoginResponse> {
@@ -99,6 +113,52 @@ export async function register(
         dto
       ),
     }
+  );
+}
+
+export function requestPasswordReset(
+  email: string,
+): Promise<ForgotPasswordResponse> {
+  return publicApiFetch<ForgotPasswordResponse>(
+    "/auth/forgot-password",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        email: email.trim().toLowerCase(),
+      }),
+    },
+  );
+}
+
+export function verifyPasswordResetCode(
+  email: string,
+  code: string,
+): Promise<VerifyResetCodeResponse> {
+  return publicApiFetch<VerifyResetCodeResponse>(
+    "/auth/verify-reset-code",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        email: email.trim().toLowerCase(),
+        code,
+      }),
+    },
+  );
+}
+
+export function resetPassword(
+  resetToken: string,
+  newPassword: string,
+): Promise<ResetPasswordResponse> {
+  return publicApiFetch<ResetPasswordResponse>(
+    "/auth/reset-password",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        resetToken,
+        newPassword,
+      }),
+    },
   );
 }
 
